@@ -33,39 +33,58 @@ jobs:
             yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           fi
 
-      - name: Prepare debug keystore
+      - name: Generate Release Keystore
         run: |
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -storepass android \
-                -alias androiddebugkey \
-                -keypass android \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
-          fi
+          keytool -genkeypair -v \
+            -keystore "${RUNNER_TEMP}/amarkaj-release.jks" \
+            -storetype PKCS12 \
+            -storepass amarkaj2025 \
+            -alias upload \
+            -keypass amarkaj2025 \
+            -keyalg RSA \
+            -keysize 2048 \
+            -startdate 2024/01/01 \
+            -validity 10000 \
+            -dname "CN=AmarKaj,O=AmarKaj,C=BD"
 
-      - name: Build Debug APK
+      - name: Build Signed Release APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/amarkaj-release.jks
+          STORE_PASSWORD: amarkaj2025
+          KEY_PASSWORD: amarkaj2025
         run: |
           if [ -f ./gradlew ] && [ -f ./gradle/wrapper/gradle-wrapper.jar ]; then
             chmod +x ./gradlew
-            ./gradlew :app:assembleDebug --no-daemon --stacktrace
+            ./gradlew :app:assembleRelease --no-daemon --stacktrace
           else
-            gradle :app:assembleDebug --no-daemon --stacktrace
+            gradle :app:assembleRelease --no-daemon --stacktrace
           fi
-          cp app/build/outputs/apk/debug/app-debug.apk AmarKaj.apk
+
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          APKSIGNER=$(find "$SDK_DIR/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n 1)
+
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" sign \
+              --ks "${RUNNER_TEMP}/amarkaj-release.jks" \
+              --ks-key-alias upload \
+              --ks-pass pass:amarkaj2025 \
+              --key-pass pass:amarkaj2025 \
+              --min-sdk-version 21 \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out AmarKaj-v1.0.apk \
+              app/build/outputs/apk/release/app-release.apk
+            "$APKSIGNER" verify --verbose AmarKaj-v1.0.apk
+          else
+            cp app/build/outputs/apk/release/app-release.apk AmarKaj-v1.0.apk
+          fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AmarKaj-APK
-          path: AmarKaj.apk
+          name: AmarKaj-Release-APK
+          path: AmarKaj-v1.0.apk
           retention-days: 30
 
       - name: Publish Direct APK Download in Releases
@@ -74,9 +93,10 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest AmarKaj.apk --clobber
+            gh release delete-asset latest AmarKaj.apk --yes >/dev/null 2>&1 || true
+            gh release upload latest AmarKaj-v1.0.apk --clobber
           else
-            gh release create latest AmarKaj.apk \
+            gh release create latest AmarKaj-v1.0.apk \
               --title "আমার কাজ (Amar Kaj) APK" \
-              --notes "নিচের AmarKaj.apk ফাইলে ট্যাপ করে সরাসরি আপনার অ্যান্ড্রয়েড ফোনে ডাউনলোড ও ইন্সটল করুন।"
+              --notes "নিচের AmarKaj-v1.0.apk ফাইলে ট্যাপ করে সরাসরি আপনার অ্যান্ড্রয়েড ফোনে ডাউনলোড ও ইন্সটল করুন।"
           fi
