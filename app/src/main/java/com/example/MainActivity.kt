@@ -1,11 +1,16 @@
 package com.example
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -18,15 +23,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -54,33 +55,43 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.reminder.TaskReminderScheduler
-import com.example.ui.components.AddEditTaskSheet
+import com.example.ui.screens.AddEditTaskScreen
 import com.example.ui.screens.GuideScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.theme.AmarKajTheme
 import com.example.ui.viewmodel.TaskUiEvent
 import com.example.ui.viewmodel.TaskViewModel
 
-private enum class AppDestination(
+private enum class AppScreen {
+    HOME,
+    ADD_EDIT,
+    GUIDE
+}
+
+private enum class BottomNavItem(
+    val screen: AppScreen,
     @StringRes val labelRes: Int,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val testTag: String
 ) {
     HOME(
+        screen = AppScreen.HOME,
         labelRes = R.string.nav_home,
         selectedIcon = Icons.Filled.Home,
         unselectedIcon = Icons.Outlined.Home,
         testTag = "nav_home_tab"
     ),
-    GUIDE(
-        labelRes = R.string.nav_guide,
-        selectedIcon = Icons.AutoMirrored.Filled.MenuBook,
-        unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook,
-        testTag = "nav_guide_tab"
+    ADD_TASK(
+        screen = AppScreen.ADD_EDIT,
+        labelRes = R.string.nav_add_task,
+        selectedIcon = Icons.Filled.AddCircle,
+        unselectedIcon = Icons.Outlined.AddCircleOutline,
+        testTag = "nav_add_task_tab"
     )
 }
 
@@ -130,8 +141,32 @@ private fun AmarKajApp(
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    var currentDestinationName by rememberSaveable { mutableStateOf(AppDestination.HOME.name) }
-    val currentDestination = AppDestination.valueOf(currentDestinationName)
+    var currentScreenName by rememberSaveable { mutableStateOf(AppScreen.HOME.name) }
+    var requestedInitialNotificationPerm by rememberSaveable { mutableStateOf(false) }
+
+    val activeScreen = if (uiState.isSheetOpen) {
+        AppScreen.ADD_EDIT
+    } else {
+        AppScreen.valueOf(currentScreenName)
+    }
+
+    // Request notification permission once on Android 13+ so reminders work out-of-the-box
+    val initialNotifPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { /* handled gracefully if granted or denied */ }
+
+    LaunchedEffect(Unit) {
+        if (!requestedInitialNotificationPerm && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestedInitialNotificationPerm = true
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                initialNotifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -193,6 +228,16 @@ private fun AmarKajApp(
         }
     }
 
+    val navigateToHome = {
+        viewModel.closeSheet()
+        currentScreenName = AppScreen.HOME.name
+    }
+
+    val navigateToAddNew = {
+        currentScreenName = AppScreen.HOME.name
+        viewModel.openAddSheet()
+    }
+
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background
@@ -204,40 +249,27 @@ private fun AmarKajApp(
                 if (useRail) {
                     NavigationRail(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                        header = {
-                            Spacer(modifier = Modifier.height(12.dp))
-                            FloatingActionButton(
-                                onClick = {
-                                    currentDestinationName = AppDestination.HOME.name
-                                    viewModel.openAddSheet()
-                                },
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary,
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.testTag("rail_add_task_fab")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = stringResource(R.string.action_add_task)
-                                )
-                            }
-                        },
                         modifier = Modifier.fillMaxHeight()
                     ) {
                         Spacer(modifier = Modifier.height(16.dp))
-                        AppDestination.entries.forEach { destination ->
-                            val selected = destination == currentDestination
+                        BottomNavItem.entries.forEach { item ->
+                            val selected = activeScreen == item.screen
                             NavigationRailItem(
                                 selected = selected,
-                                onClick = { currentDestinationName = destination.name },
+                                onClick = {
+                                    when (item) {
+                                        BottomNavItem.HOME -> navigateToHome()
+                                        BottomNavItem.ADD_TASK -> navigateToAddNew()
+                                    }
+                                },
                                 icon = {
                                     Icon(
-                                        imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                        contentDescription = stringResource(destination.labelRes)
+                                        imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                        contentDescription = stringResource(item.labelRes)
                                     )
                                 },
-                                label = { Text(stringResource(destination.labelRes)) },
-                                modifier = Modifier.testTag(destination.testTag)
+                                label = { Text(stringResource(item.labelRes)) },
+                                modifier = Modifier.testTag(item.testTag)
                             )
                         }
                     }
@@ -248,48 +280,35 @@ private fun AmarKajApp(
                     containerColor = MaterialTheme.colorScheme.background,
                     contentWindowInsets = WindowInsets.safeDrawing,
                     snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-                    floatingActionButton = {
-                        if (!useRail && currentDestination == AppDestination.HOME) {
-                            ExtendedFloatingActionButton(
-                                onClick = viewModel::openAddSheet,
-                                icon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Add,
-                                        contentDescription = null
-                                    )
-                                },
-                                text = { Text(stringResource(R.string.action_add_task)) },
-                                containerColor = MaterialTheme.colorScheme.secondary,
-                                contentColor = MaterialTheme.colorScheme.onSecondary,
-                                shape = RoundedCornerShape(18.dp),
-                                modifier = Modifier.testTag("add_task_fab")
-                            )
-                        }
-                    },
                     bottomBar = {
-                        if (!useRail) {
+                        if (!useRail && activeScreen != AppScreen.GUIDE) {
                             NavigationBar(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                                 tonalElevation = 3.dp
                             ) {
-                                AppDestination.entries.forEach { destination ->
-                                    val selected = destination == currentDestination
+                                BottomNavItem.entries.forEach { item ->
+                                    val selected = activeScreen == item.screen
                                     NavigationBarItem(
                                         selected = selected,
-                                        onClick = { currentDestinationName = destination.name },
+                                        onClick = {
+                                            when (item) {
+                                                BottomNavItem.HOME -> navigateToHome()
+                                                BottomNavItem.ADD_TASK -> navigateToAddNew()
+                                            }
+                                        },
                                         icon = {
                                             Icon(
-                                                imageVector = if (selected) destination.selectedIcon else destination.unselectedIcon,
-                                                contentDescription = stringResource(destination.labelRes)
+                                                imageVector = if (selected) item.selectedIcon else item.unselectedIcon,
+                                                contentDescription = stringResource(item.labelRes)
                                             )
                                         },
-                                        label = { Text(stringResource(destination.labelRes)) },
+                                        label = { Text(stringResource(item.labelRes)) },
                                         colors = NavigationBarItemDefaults.colors(
                                             selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
                                             selectedTextColor = MaterialTheme.colorScheme.primary,
                                             indicatorColor = MaterialTheme.colorScheme.primaryContainer
                                         ),
-                                        modifier = Modifier.testTag(destination.testTag)
+                                        modifier = Modifier.testTag(item.testTag)
                                     )
                                 }
                             }
@@ -297,14 +316,14 @@ private fun AmarKajApp(
                     }
                 ) { innerPadding ->
                     Crossfade(
-                        targetState = currentDestination,
+                        targetState = activeScreen,
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(innerPadding),
-                        label = "destination_transition"
-                    ) { destination ->
-                        when (destination) {
-                            AppDestination.HOME -> HomeScreen(
+                        label = "screen_transition"
+                    ) { screen ->
+                        when (screen) {
+                            AppScreen.HOME -> HomeScreen(
                                 uiState = uiState,
                                 isDarkTheme = isDarkTheme,
                                 onSearchQueryChange = viewModel::setSearchQuery,
@@ -313,7 +332,7 @@ private fun AmarKajApp(
                                 onCreateCategory = viewModel::createCustomCategory,
                                 onDeleteCategory = viewModel::deleteCustomCategory,
                                 onResetFilters = viewModel::resetFilters,
-                                onAddTaskClick = viewModel::openAddSheet,
+                                onAddTaskClick = navigateToAddNew,
                                 onToggleTask = viewModel::toggleTaskCompletion,
                                 onEditTask = viewModel::openEditSheet,
                                 onDeleteTask = viewModel::deleteTask,
@@ -321,30 +340,38 @@ private fun AmarKajApp(
                                 onDismissClearCompleted = viewModel::dismissClearCompleted,
                                 onConfirmClearCompleted = viewModel::confirmClearCompleted,
                                 onToggleTheme = { viewModel.toggleDarkMode(isDarkTheme) },
-                                onOpenGuide = { currentDestinationName = AppDestination.GUIDE.name }
+                                onOpenGuide = {
+                                    viewModel.closeSheet()
+                                    currentScreenName = AppScreen.GUIDE.name
+                                }
                             )
 
-                            AppDestination.GUIDE -> GuideScreen(
-                                onBackToHome = { currentDestinationName = AppDestination.HOME.name },
-                                onAddTaskClick = {
-                                    currentDestinationName = AppDestination.HOME.name
-                                    viewModel.openAddSheet()
+                            AppScreen.ADD_EDIT -> AddEditTaskScreen(
+                                editingTask = uiState.editingTask,
+                                customCategories = uiState.customCategories,
+                                onCancel = navigateToHome,
+                                onCreateCategory = viewModel::createCustomCategory,
+                                onSave = { title, notes, categoryKey, priority, dueMillis, reminderOn ->
+                                    viewModel.saveTask(
+                                        title = title,
+                                        notes = notes,
+                                        categoryKey = categoryKey,
+                                        priority = priority,
+                                        dueDateTimeMillis = dueMillis,
+                                        reminderEnabled = reminderOn
+                                    )
+                                    currentScreenName = AppScreen.HOME.name
                                 }
+                            )
+
+                            AppScreen.GUIDE -> GuideScreen(
+                                onBackToHome = navigateToHome,
+                                onAddTaskClick = navigateToAddNew
                             )
                         }
                     }
                 }
             }
         }
-    }
-
-    if (uiState.isSheetOpen) {
-        AddEditTaskSheet(
-            editingTask = uiState.editingTask,
-            customCategories = uiState.customCategories,
-            onDismiss = viewModel::closeSheet,
-            onCreateCategory = viewModel::createCustomCategory,
-            onSave = viewModel::saveTask
-        )
     }
 }

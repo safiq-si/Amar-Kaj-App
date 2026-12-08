@@ -80,6 +80,36 @@ object BengaliFormatter {
         return "$period ${toBengaliDigits(hour12)}:${toBengaliDigits(paddedMinute)}"
     }
 
+    fun formatDateOnly(timestampMillis: Long): String {
+        val now = Calendar.getInstance()
+        val target = Calendar.getInstance().apply { timeInMillis = timestampMillis }
+
+        val day = toBengaliDigits(target.get(Calendar.DAY_OF_MONTH))
+        val month = bengaliMonths.getOrElse(target.get(Calendar.MONTH)) { "" }
+        val year = toBengaliDigits(target.get(Calendar.YEAR))
+        val fullDate = "$day $month $year"
+
+        val nowYear = now.get(Calendar.YEAR)
+        val targetYear = target.get(Calendar.YEAR)
+        val nowDay = now.get(Calendar.DAY_OF_YEAR)
+        val targetDay = target.get(Calendar.DAY_OF_YEAR)
+
+        return when {
+            nowYear == targetYear && targetDay == nowDay -> "আজ, $fullDate"
+            nowYear == targetYear && targetDay == nowDay + 1 -> "আগামীকাল, $fullDate"
+            nowYear == targetYear && targetDay == nowDay - 1 -> "গতকাল, $fullDate"
+            else -> fullDate
+        }
+    }
+
+    fun formatTimeOnly(timestampMillis: Long): String {
+        val target = Calendar.getInstance().apply { timeInMillis = timestampMillis }
+        return formatTimeOfDay(
+            target.get(Calendar.HOUR_OF_DAY),
+            target.get(Calendar.MINUTE)
+        )
+    }
+
     fun formatDueDateTime(timestampMillis: Long): String {
         val now = Calendar.getInstance()
         val target = Calendar.getInstance().apply { timeInMillis = timestampMillis }
@@ -88,23 +118,23 @@ object BengaliFormatter {
             target.get(Calendar.MINUTE)
         )
 
+        val day = toBengaliDigits(target.get(Calendar.DAY_OF_MONTH))
+        val month = bengaliMonths.getOrElse(target.get(Calendar.MONTH)) { "" }
+        val shortDate = "$day $month"
+
         val nowYear = now.get(Calendar.YEAR)
         val targetYear = target.get(Calendar.YEAR)
         val nowDay = now.get(Calendar.DAY_OF_YEAR)
         val targetDay = target.get(Calendar.DAY_OF_YEAR)
 
         val dateLabel = when {
-            nowYear == targetYear && targetDay == nowDay -> "আজ"
-            nowYear == targetYear && targetDay == nowDay + 1 -> "আগামীকাল"
-            nowYear == targetYear && targetDay == nowDay - 1 -> "গতকাল"
-            else -> {
-                val day = toBengaliDigits(target.get(Calendar.DAY_OF_MONTH))
-                val month = bengaliMonths.getOrElse(target.get(Calendar.MONTH)) { "" }
-                if (nowYear == targetYear) "$day $month"
-                else "$day $month ${toBengaliDigits(targetYear)}"
-            }
+            nowYear == targetYear && targetDay == nowDay -> "আজ ($shortDate)"
+            nowYear == targetYear && targetDay == nowDay + 1 -> "আগামীকাল ($shortDate)"
+            nowYear == targetYear && targetDay == nowDay - 1 -> "গতকাল ($shortDate)"
+            nowYear == targetYear -> shortDate
+            else -> "$shortDate ${toBengaliDigits(targetYear)}"
         }
-        return "$dateLabel, $timeText"
+        return "$dateLabel • $timeText"
     }
 
     fun formatRelativeDate(timestampMillis: Long): String {

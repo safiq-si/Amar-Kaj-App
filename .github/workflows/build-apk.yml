@@ -73,18 +73,18 @@ jobs:
               --v1-signing-enabled true \
               --v2-signing-enabled true \
               --v3-signing-enabled true \
-              --out AmarKaj-v1.1.apk \
+              --out AmarKaj-v1.2.apk \
               app/build/outputs/apk/release/app-release.apk
-            "$APKSIGNER" verify --verbose AmarKaj-v1.1.apk
+            "$APKSIGNER" verify --verbose AmarKaj-v1.2.apk
           else
-            cp app/build/outputs/apk/release/app-release.apk AmarKaj-v1.1.apk
+            cp app/build/outputs/apk/release/app-release.apk AmarKaj-v1.2.apk
           fi
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: AmarKaj-Release-APK
-          path: AmarKaj-v1.1.apk
+          path: AmarKaj-v1.2.apk
           retention-days: 30
 
       - name: Publish Direct APK Download in Releases
@@ -95,9 +95,10 @@ jobs:
           if gh release view latest >/dev/null 2>&1; then
             gh release delete-asset latest AmarKaj.apk --yes >/dev/null 2>&1 || true
             gh release delete-asset latest AmarKaj-v1.0.apk --yes >/dev/null 2>&1 || true
-            gh release upload latest AmarKaj-v1.1.apk --clobber
+            gh release delete-asset latest AmarKaj-v1.1.apk --yes >/dev/null 2>&1 || true
+            gh release upload latest AmarKaj-v1.2.apk --clobber
           else
-            gh release create latest AmarKaj-v1.1.apk \
+            gh release create latest AmarKaj-v1.2.apk \
               --title "আমার কাজ (Amar Kaj) APK" \
-              --notes "নিচের AmarKaj-v1.1.apk ফাইলে ট্যাপ করে সরাসরি আপনার অ্যান্ড্রয়েড ফোনে ডাউনলোড ও ইন্সটল করুন।"
+              --notes "নিচের AmarKaj-v1.2.apk ফাইলে ট্যাপ করে সরাসরি আপনার অ্যান্ড্রয়েড ফোনে ডাউনলোড ও ইন্সটল করুন।"
           fi

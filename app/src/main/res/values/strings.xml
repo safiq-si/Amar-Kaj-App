@@ -4,6 +4,7 @@
 
     <!-- Navigation -->
     <string name="nav_home">হোম</string>
+    <string name="nav_add_task">+ নতুন কাজ</string>
     <string name="nav_guide">ব্যবহারবিধি</string>
 
     <!-- Actions & Buttons -->
@@ -12,6 +13,7 @@
     <string name="action_save">সংরক্ষণ করুন</string>
     <string name="action_update">আপডেট করুন</string>
     <string name="action_cancel">বাতিল</string>
+    <string name="action_back">ফিরে যান</string>
     <string name="action_delete">মুছে ফেলুন</string>
     <string name="action_undo">ফেরান</string>
     <string name="action_clear_completed">সম্পন্ন কাজ মুছুন</string>
@@ -68,10 +70,12 @@
     <string name="schedule_tomorrow">আগামীকাল</string>
     <string name="schedule_pick_date">তারিখ বাছুন</string>
     <string name="schedule_pick_time">সময় বাছুন</string>
-    <string name="schedule_selected_prefix">নির্ধারিত সময়:</string>
-    <string name="schedule_clear">সময় সরান</string>
+    <string name="schedule_selected_date_label">নির্ধারিত তারিখ</string>
+    <string name="schedule_selected_time_label">নির্ধারিত সময়</string>
+    <string name="schedule_not_set">নির্ধারিত নয়</string>
+    <string name="schedule_clear">তারিখ ও সময় সরান</string>
     <string name="reminder_toggle_title">রিমাইন্ডার নোটিফিকেশন ও অ্যালার্ম</string>
-    <string name="reminder_toggle_subtitle">নির্ধারিত সময়ে শব্দসহ মনে করিয়ে দেবে</string>
+    <string name="reminder_toggle_subtitle">ডিফল্টভাবে চালু থাকে—নির্ধারিত সময়ে শব্দসহ মনে করিয়ে দেবে</string>
     <string name="reminder_past_warning">নির্বাচিত সময়টি পার হয়ে গেছে—অনুগ্রহ করে ভবিষ্যতের সময় বেছে নিন</string>
     <string name="reminder_permission_denied">রিমাইন্ডার পেতে নোটিফিকেশনের অনুমতি প্রয়োজন</string>
     <string name="reminder_exact_alarm_hint">সঠিক সেকেন্ডে অ্যালার্ম পেতে ফোনের সেটিংস থেকে \"Alarms &amp; reminders\" অনুমতি চালু করুন</string>
@@ -81,6 +85,7 @@
     <string name="notification_channel_desc">নির্ধারিত সময়ে আপনার কাজের অ্যালার্ম ও নোটিফিকেশন</string>
     <string name="notification_title_prefix">রিমাইন্ডার: %1$s</string>
     <string name="notification_default_body">আপনার নির্ধারিত কাজের সময় হয়েছে।</string>
+    <string name="cd_app_logo">আমার কাজ অ্যাপের লোগো</string>
 
     <!-- Add / Edit Sheet -->
     <string name="sheet_title_add">নতুন কাজ যোগ করুন</string>

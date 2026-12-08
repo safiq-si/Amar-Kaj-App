@@ -1,30 +1,36 @@
-package com.example.ui.components
+package com.example.ui.screens
 
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AccessTime
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -43,7 +49,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -51,17 +56,21 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.rememberDatePickerState
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -74,16 +83,19 @@ import com.example.data.TaskCategory
 import com.example.data.TaskEntity
 import com.example.data.TaskPriority
 import com.example.reminder.TaskReminderScheduler
+import com.example.ui.components.CreateCategoryDialog
+import com.example.ui.components.builtInCategoryIcon
+import com.example.ui.components.customCategoryIcon
 import com.example.util.BengaliFormatter
 import java.util.Calendar
 import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun AddEditTaskSheet(
+fun AddEditTaskScreen(
     editingTask: TaskEntity?,
     customCategories: List<CustomCategoryEntity>,
-    onDismiss: () -> Unit,
+    onCancel: () -> Unit,
     onCreateCategory: (name: String, iconKey: CategoryIconKey) -> Unit,
     onSave: (
         title: String,
@@ -92,56 +104,51 @@ fun AddEditTaskSheet(
         priority: TaskPriority,
         dueDateTimeMillis: Long?,
         reminderEnabled: Boolean
-    ) -> Unit
+    ) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val focusManager = LocalFocusManager.current
+    val keyboardController = LocalSoftwareKeyboardController.current
 
-    var title by rememberSaveable(editingTask?.id) {
+    // Only fires when IME keyboard is already hidden; Android hides IME first on Back press
+    BackHandler(onBack = onCancel)
+
+    val formKey = editingTask?.id ?: -1L
+    var title by rememberSaveable(formKey) {
         mutableStateOf(editingTask?.title ?: "")
     }
-    var notes by rememberSaveable(editingTask?.id) {
+    var notes by rememberSaveable(formKey) {
         mutableStateOf(editingTask?.notes ?: "")
     }
-    var selectedCategoryKey by rememberSaveable(editingTask?.id) {
+    var selectedCategoryKey by rememberSaveable(formKey) {
         mutableStateOf(editingTask?.categoryName ?: TaskCategory.PERSONAL.name)
     }
-    var selectedPriorityName by rememberSaveable(editingTask?.id) {
+    var selectedPriorityName by rememberSaveable(formKey) {
         mutableStateOf(editingTask?.priorityName ?: TaskPriority.MEDIUM.name)
     }
-    var dueDateTimeMillis by rememberSaveable(editingTask?.id) {
+    var dueDateTimeMillis by rememberSaveable(formKey) {
         mutableStateOf(editingTask?.dueDateTimeMillis)
     }
-    var reminderEnabled by rememberSaveable(editingTask?.id) {
-        mutableStateOf(editingTask?.reminderEnabled ?: false)
+    // Reminder notifications are enabled by default for new tasks
+    var reminderEnabled by rememberSaveable(formKey) {
+        mutableStateOf(editingTask?.reminderEnabled ?: true)
     }
-    var showTitleError by rememberSaveable(editingTask?.id) {
+    var showTitleError by rememberSaveable(formKey) {
         mutableStateOf(false)
     }
-    var showPastWarning by rememberSaveable(editingTask?.id) {
+    var showPastWarning by rememberSaveable(formKey) {
         mutableStateOf(false)
     }
-    var notificationPermissionDenied by rememberSaveable(editingTask?.id) {
+    var notificationPermissionDenied by rememberSaveable(formKey) {
+        mutableStateOf(false)
+    }
+    var pendingSaveAfterPermission by rememberSaveable(formKey) {
         mutableStateOf(false)
     }
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
     var showNewCategoryDialog by rememberSaveable { mutableStateOf(false) }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        if (granted) {
-            notificationPermissionDenied = false
-            reminderEnabled = true
-            if (dueDateTimeMillis == null) {
-                dueDateTimeMillis = defaultOneHourLaterMillis()
-            }
-        } else {
-            notificationPermissionDenied = true
-            reminderEnabled = false
-        }
-    }
 
     val selectedPriority = TaskPriority.fromName(selectedPriorityName)
     val canExactAlarms = TaskReminderScheduler.canScheduleExactAlarms(context)
@@ -149,47 +156,119 @@ fun AddEditTaskSheet(
     val builtInLabels = TaskCategory.entries.map { stringResource(it.labelRes) }
     val allExistingCategoryNames = (builtInLabels + customCategories.map { it.name }).toSet()
 
+    val dismissKeyboard: () -> Unit = {
+        focusManager.clearFocus()
+        keyboardController?.hide()
+    }
+
+    val commitSave = {
+        val trimmedTitle = title.trim()
+        val chosenDue = dueDateTimeMillis
+        onSave(
+            trimmedTitle,
+            notes.trim(),
+            selectedCategoryKey,
+            selectedPriority,
+            chosenDue,
+            reminderEnabled && chosenDue != null
+        )
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            notificationPermissionDenied = false
+            reminderEnabled = true
+            if (pendingSaveAfterPermission) {
+                pendingSaveAfterPermission = false
+                commitSave()
+            } else if (dueDateTimeMillis == null) {
+                dueDateTimeMillis = defaultOneHourLaterMillis()
+            }
+        } else {
+            notificationPermissionDenied = true
+            if (pendingSaveAfterPermission) {
+                pendingSaveAfterPermission = false
+                reminderEnabled = false
+                commitSave()
+            } else {
+                reminderEnabled = false
+            }
+        }
+    }
+
     val attemptSave = {
+        dismissKeyboard()
         val trimmedTitle = title.trim()
         val chosenDue = dueDateTimeMillis
         val isReminderInPast = reminderEnabled && chosenDue != null && chosenDue <= System.currentTimeMillis()
         when {
             trimmedTitle.isEmpty() -> showTitleError = true
             isReminderInPast -> showPastWarning = true
-            else -> onSave(
-                trimmedTitle,
-                notes.trim(),
-                selectedCategoryKey,
-                selectedPriority,
-                chosenDue,
-                reminderEnabled && chosenDue != null
-            )
+            reminderEnabled && chosenDue != null &&
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED -> {
+                pendingSaveAfterPermission = true
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            else -> commitSave()
         }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() },
+                onClick = dismissKeyboard
+            ),
+        contentAlignment = Alignment.TopCenter
     ) {
         Column(
             modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .fillMaxSize()
+                .widthIn(max = 680.dp)
                 .imePadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 8.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 18.dp, vertical = 12.dp)
+                .testTag("add_edit_task_screen")
         ) {
-            Text(
-                text = stringResource(
-                    if (editingTask == null) R.string.sheet_title_add else R.string.sheet_title_edit
-                ),
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
+            // Top bar with Back arrow
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                IconButton(
+                    onClick = {
+                        dismissKeyboard()
+                        onCancel()
+                    },
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .testTag("add_edit_back_button")
+                ) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = stringResource(R.string.action_back),
+                        tint = MaterialTheme.colorScheme.onBackground
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        if (editingTask == null) R.string.sheet_title_add else R.string.sheet_title_edit
+                    ),
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onBackground
+                )
+            }
 
             OutlinedTextField(
                 value = title,
@@ -222,7 +301,7 @@ fun AddEditTaskSheet(
                 maxLines = 4,
                 shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { attemptSave() }),
+                keyboardActions = KeyboardActions(onDone = { dismissKeyboard() }),
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("task_notes_input")
@@ -248,7 +327,7 @@ fun AddEditTaskSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -256,6 +335,7 @@ fun AddEditTaskSheet(
                     ) {
                         AssistChip(
                             onClick = {
+                                dismissKeyboard()
                                 dueDateTimeMillis = setDateKeepingTime(dueDateTimeMillis, addDays = 0)
                                 showPastWarning = false
                             },
@@ -265,6 +345,7 @@ fun AddEditTaskSheet(
                         )
                         AssistChip(
                             onClick = {
+                                dismissKeyboard()
                                 dueDateTimeMillis = setDateKeepingTime(dueDateTimeMillis, addDays = 1)
                                 showPastWarning = false
                             },
@@ -273,7 +354,10 @@ fun AddEditTaskSheet(
                             modifier = Modifier.testTag("schedule_tomorrow_chip")
                         )
                         AssistChip(
-                            onClick = { showDatePicker = true },
+                            onClick = {
+                                dismissKeyboard()
+                                showDatePicker = true
+                            },
                             label = { Text(stringResource(R.string.schedule_pick_date)) },
                             leadingIcon = {
                                 Icon(
@@ -286,7 +370,10 @@ fun AddEditTaskSheet(
                             modifier = Modifier.testTag("schedule_date_picker_chip")
                         )
                         AssistChip(
-                            onClick = { showTimePicker = true },
+                            onClick = {
+                                dismissKeyboard()
+                                showTimePicker = true
+                            },
                             label = { Text(stringResource(R.string.schedule_pick_time)) },
                             leadingIcon = {
                                 Icon(
@@ -300,30 +387,76 @@ fun AddEditTaskSheet(
                         )
                     }
 
+                    // Separate clear Date & Time display tiles
                     val currentDue = dueDateTimeMillis
                     if (currentDue != null) {
                         Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
-                            shape = RoundedCornerShape(12.dp),
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                    .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(
-                                    text = "${stringResource(R.string.schedule_selected_prefix)} ${BengaliFormatter.formatDueDateTime(currentDue)}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                dismissKeyboard()
+                                                showDatePicker = true
+                                            }
+                                            .padding(vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.CalendarMonth,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "${stringResource(R.string.schedule_selected_date_label)}: ${BengaliFormatter.formatDateOnly(currentDue)}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .clickable {
+                                                dismissKeyboard()
+                                                showTimePicker = true
+                                            }
+                                            .padding(vertical = 2.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.AccessTime,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                        Text(
+                                            text = "${stringResource(R.string.schedule_selected_time_label)}: ${BengaliFormatter.formatTimeOnly(currentDue)}",
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                                        )
+                                    }
+                                }
+
                                 IconButton(
                                     onClick = {
                                         dueDateTimeMillis = null
-                                        reminderEnabled = false
                                         showPastWarning = false
                                     },
                                     modifier = Modifier.testTag("clear_schedule_button")
@@ -374,6 +507,7 @@ fun AddEditTaskSheet(
                         Switch(
                             checked = reminderEnabled,
                             onCheckedChange = { shouldEnable ->
+                                dismissKeyboard()
                                 showPastWarning = false
                                 if (!shouldEnable) {
                                     reminderEnabled = false
@@ -417,7 +551,7 @@ fun AddEditTaskSheet(
                         )
                     }
 
-                    if (reminderEnabled && !canExactAlarms) {
+                    if (reminderEnabled && dueDateTimeMillis != null && !canExactAlarms) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -446,7 +580,7 @@ fun AddEditTaskSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
-            // Category Section (Built-in + User Custom Categories + Create New)
+            // Category Section (Built-in + Custom + Add New)
             Text(
                 text = stringResource(R.string.field_category_label),
                 style = MaterialTheme.typography.titleSmall,
@@ -461,7 +595,10 @@ fun AddEditTaskSheet(
                     val selected = selectedCategoryKey == category.name
                     FilterChip(
                         selected = selected,
-                        onClick = { selectedCategoryKey = category.name },
+                        onClick = {
+                            dismissKeyboard()
+                            selectedCategoryKey = category.name
+                        },
                         label = { Text(stringResource(category.labelRes)) },
                         leadingIcon = {
                             Icon(
@@ -479,7 +616,10 @@ fun AddEditTaskSheet(
                     val selected = selectedCategoryKey == customCategory.categoryKey
                     FilterChip(
                         selected = selected,
-                        onClick = { selectedCategoryKey = customCategory.categoryKey },
+                        onClick = {
+                            dismissKeyboard()
+                            selectedCategoryKey = customCategory.categoryKey
+                        },
                         label = { Text(customCategory.name) },
                         leadingIcon = {
                             Icon(
@@ -494,7 +634,10 @@ fun AddEditTaskSheet(
                 }
 
                 AssistChip(
-                    onClick = { showNewCategoryDialog = true },
+                    onClick = {
+                        dismissKeyboard()
+                        showNewCategoryDialog = true
+                    },
                     label = { Text(stringResource(R.string.action_new_category)) },
                     leadingIcon = {
                         Icon(
@@ -525,7 +668,10 @@ fun AddEditTaskSheet(
                     val selected = priority == selectedPriority
                     FilterChip(
                         selected = selected,
-                        onClick = { selectedPriorityName = priority.name },
+                        onClick = {
+                            dismissKeyboard()
+                            selectedPriorityName = priority.name
+                        },
                         label = { Text(stringResource(priority.labelRes)) },
                         leadingIcon = {
                             Icon(
@@ -554,7 +700,10 @@ fun AddEditTaskSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
-                    onClick = onDismiss,
+                    onClick = {
+                        dismissKeyboard()
+                        onCancel()
+                    },
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .weight(1f)
@@ -585,7 +734,7 @@ fun AddEditTaskSheet(
                 }
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(28.dp))
         }
     }
 
