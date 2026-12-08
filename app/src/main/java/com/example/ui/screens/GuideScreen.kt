@@ -22,13 +22,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Label
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.AddCircleOutline
 import androidx.compose.material.icons.rounded.CheckCircleOutline
-import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,17 +64,17 @@ private val guideSteps = listOf(
     GuideStep(
         titleRes = R.string.guide_step_2_title,
         descriptionRes = R.string.guide_step_2_desc,
-        icon = Icons.Rounded.CheckCircleOutline
+        icon = Icons.Rounded.NotificationsActive
     ),
     GuideStep(
         titleRes = R.string.guide_step_3_title,
         descriptionRes = R.string.guide_step_3_desc,
-        icon = Icons.Rounded.Tune
+        icon = Icons.AutoMirrored.Rounded.Label
     ),
     GuideStep(
         titleRes = R.string.guide_step_4_title,
         descriptionRes = R.string.guide_step_4_desc,
-        icon = Icons.Rounded.DeleteOutline
+        icon = Icons.Rounded.CheckCircleOutline
     ),
     GuideStep(
         titleRes = R.string.guide_step_5_title,
@@ -138,7 +138,7 @@ fun GuideScreen(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Rounded.MenuBook,
+                                        imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.onPrimary,
                                         modifier = Modifier.size(16.dp)

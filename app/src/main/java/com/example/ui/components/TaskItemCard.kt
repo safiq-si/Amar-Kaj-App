@@ -25,12 +25,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.rounded.Book
-import androidx.compose.material.icons.rounded.FavoriteBorder
-import androidx.compose.material.icons.rounded.PersonOutline
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.ShoppingBag
-import androidx.compose.material.icons.rounded.WorkOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -46,14 +43,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.data.TaskCategory
+import com.example.data.CustomCategoryEntity
 import com.example.data.TaskEntity
 import com.example.data.TaskPriority
 import com.example.ui.theme.AmarKajThemeTokens
@@ -63,6 +59,7 @@ import com.example.util.BengaliFormatter
 @Composable
 fun TaskItemCard(
     task: TaskEntity,
+    customCategories: List<CustomCategoryEntity>,
     onToggleComplete: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
@@ -96,6 +93,14 @@ fun TaskItemCard(
         TaskPriority.LOW -> extended.priorityLow to extended.priorityLowContainer
     }
 
+    val (categoryLabel, categoryIconVector) = resolveCategoryLabelAndIcon(
+        categoryKey = task.categoryName,
+        customCategories = customCategories
+    )
+
+    val dueMillis = task.dueDateTimeMillis
+    val isOverdue = dueMillis != null && !task.isCompleted && dueMillis < System.currentTimeMillis()
+
     Card(
         modifier = modifier
             .fillMaxWidth()
@@ -111,10 +116,10 @@ fun TaskItemCard(
         ),
         border = BorderStroke(
             width = 1.dp,
-            color = if (task.isCompleted) {
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
-            } else {
-                MaterialTheme.colorScheme.outlineVariant
+            color = when {
+                isOverdue -> MaterialTheme.colorScheme.error.copy(alpha = 0.45f)
+                task.isCompleted -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+                else -> MaterialTheme.colorScheme.outlineVariant
             }
         ),
         elevation = CardDefaults.cardElevation(
@@ -128,7 +133,6 @@ fun TaskItemCard(
                 .padding(start = 6.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.Top
         ) {
-            // Left priority indicator stripe
             Box(
                 modifier = Modifier
                     .padding(top = 10.dp, start = 4.dp)
@@ -141,7 +145,6 @@ fun TaskItemCard(
                     )
             )
 
-            // Accessible 48dp circular completion toggle
             Box(
                 modifier = Modifier
                     .minimumInteractiveComponentSize()
@@ -224,7 +227,51 @@ fun TaskItemCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    // Category badge
+                    if (dueMillis != null) {
+                        val badgeContainer = when {
+                            isOverdue -> MaterialTheme.colorScheme.errorContainer
+                            task.reminderEnabled && !task.isCompleted ->
+                                MaterialTheme.colorScheme.secondaryContainer
+                            else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                        }
+                        val badgeContent = when {
+                            isOverdue -> MaterialTheme.colorScheme.onErrorContainer
+                            task.reminderEnabled && !task.isCompleted ->
+                                MaterialTheme.colorScheme.onSecondaryContainer
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                        Surface(
+                            color = badgeContainer,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (task.reminderEnabled) {
+                                        Icons.Rounded.NotificationsActive
+                                    } else {
+                                        Icons.Rounded.Event
+                                    },
+                                    contentDescription = null,
+                                    tint = badgeContent,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                                Text(
+                                    text = if (isOverdue) {
+                                        "${BengaliFormatter.formatDueDateTime(dueMillis)} • ${stringResource(R.string.due_overdue_label)}"
+                                    } else {
+                                        BengaliFormatter.formatDueDateTime(dueMillis)
+                                    },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = badgeContent
+                                )
+                            }
+                        }
+                    }
+
                     Surface(
                         color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
                         shape = RoundedCornerShape(10.dp)
@@ -235,20 +282,19 @@ fun TaskItemCard(
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = categoryIcon(task.category),
+                                imageVector = categoryIconVector,
                                 contentDescription = null,
                                 tint = MaterialTheme.colorScheme.onPrimaryContainer,
                                 modifier = Modifier.size(13.dp)
                             )
                             Text(
-                                text = stringResource(task.category.labelRes),
+                                text = categoryLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                         }
                     }
 
-                    // Priority badge
                     Surface(
                         color = priorityContainer,
                         shape = RoundedCornerShape(10.dp)
@@ -261,23 +307,24 @@ fun TaskItemCard(
                         )
                     }
 
-                    // Relative Bengali timestamp
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        modifier = Modifier.padding(vertical = 3.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Schedule,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(12.dp)
-                        )
-                        Text(
-                            text = BengaliFormatter.formatRelativeDate(task.createdAt),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                    if (dueMillis == null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                            modifier = Modifier.padding(vertical = 3.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Schedule,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                text = BengaliFormatter.formatRelativeDate(task.createdAt),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 }
             }
@@ -296,12 +343,4 @@ fun TaskItemCard(
             }
         }
     }
-}
-
-fun categoryIcon(category: TaskCategory): ImageVector = when (category) {
-    TaskCategory.PERSONAL -> Icons.Rounded.PersonOutline
-    TaskCategory.WORK -> Icons.Rounded.WorkOutline
-    TaskCategory.SHOPPING -> Icons.Rounded.ShoppingBag
-    TaskCategory.STUDY -> Icons.Rounded.Book
-    TaskCategory.HEALTH -> Icons.Rounded.FavoriteBorder
 }

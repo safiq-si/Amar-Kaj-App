@@ -20,6 +20,8 @@
     <string name="action_toggle_theme">থিম পরিবর্তন করুন</string>
     <string name="action_open_guide">ব্যবহারবিধি দেখুন</string>
     <string name="action_go_home">হোম স্ক্রিনে যান</string>
+    <string name="action_confirm">ঠিক আছে</string>
+    <string name="action_mark_done">সম্পন্ন করুন</string>
 
     <!-- Hero & Summary -->
     <string name="summary_today_progress">আজকের অগ্রগতি</string>
@@ -43,6 +45,16 @@
     <string name="category_shopping">কেনাকাটা</string>
     <string name="category_study">পড়াশোনা</string>
     <string name="category_health">স্বাস্থ্য</string>
+    <string name="action_new_category">নতুন বিভাগ</string>
+    <string name="dialog_new_category_title">নতুন বিভাগ তৈরি করুন</string>
+    <string name="dialog_new_category_hint">যেমন: পরিবার, ব্যবসা, টিউশন</string>
+    <string name="dialog_new_category_icon">আইকন বেছে নিন</string>
+    <string name="error_empty_category">অনুগ্রহ করে বিভাগের একটি নাম লিখুন</string>
+    <string name="error_duplicate_category">এই নামে একটি বিভাগ আগেই আছে</string>
+    <string name="dialog_delete_category_title">বিভাগ মুছে ফেলবেন?</string>
+    <string name="dialog_delete_category_body">\"%1$s\" বিভাগটি মুছে ফেলা হবে। এই বিভাগের কাজগুলো \"ব্যক্তিগত\" বিভাগে সরে যাবে।</string>
+    <string name="snackbar_category_added">\"%1$s\" নতুন বিভাগ যোগ করা হয়েছে</string>
+    <string name="snackbar_category_deleted">\"%1$s\" বিভাগটি মুছে ফেলা হয়েছে</string>
 
     <!-- Priorities -->
     <string name="priority_label">গুরুত্ব নির্ধারণ করুন</string>
@@ -50,11 +62,31 @@
     <string name="priority_medium">মাঝারি</string>
     <string name="priority_high">জরুরি</string>
 
+    <!-- Date, Time & Reminders -->
+    <string name="field_schedule_label">তারিখ, সময় ও রিমাইন্ডার</string>
+    <string name="schedule_today">আজ</string>
+    <string name="schedule_tomorrow">আগামীকাল</string>
+    <string name="schedule_pick_date">তারিখ বাছুন</string>
+    <string name="schedule_pick_time">সময় বাছুন</string>
+    <string name="schedule_selected_prefix">নির্ধারিত সময়:</string>
+    <string name="schedule_clear">সময় সরান</string>
+    <string name="reminder_toggle_title">রিমাইন্ডার নোটিফিকেশন ও অ্যালার্ম</string>
+    <string name="reminder_toggle_subtitle">নির্ধারিত সময়ে শব্দসহ মনে করিয়ে দেবে</string>
+    <string name="reminder_past_warning">নির্বাচিত সময়টি পার হয়ে গেছে—অনুগ্রহ করে ভবিষ্যতের সময় বেছে নিন</string>
+    <string name="reminder_permission_denied">রিমাইন্ডার পেতে নোটিফিকেশনের অনুমতি প্রয়োজন</string>
+    <string name="reminder_exact_alarm_hint">সঠিক সেকেন্ডে অ্যালার্ম পেতে ফোনের সেটিংস থেকে \"Alarms &amp; reminders\" অনুমতি চালু করুন</string>
+    <string name="reminder_open_settings">সেটিংস খুলুন</string>
+    <string name="due_overdue_label">সময় পার হয়েছে</string>
+    <string name="notification_channel_name">কাজের রিমাইন্ডার</string>
+    <string name="notification_channel_desc">নির্ধারিত সময়ে আপনার কাজের অ্যালার্ম ও নোটিফিকেশন</string>
+    <string name="notification_title_prefix">রিমাইন্ডার: %1$s</string>
+    <string name="notification_default_body">আপনার নির্ধারিত কাজের সময় হয়েছে।</string>
+
     <!-- Add / Edit Sheet -->
     <string name="sheet_title_add">নতুন কাজ যোগ করুন</string>
     <string name="sheet_title_edit">কাজ সম্পাদনা করুন</string>
     <string name="field_task_title">কাজের শিরোনাম</string>
-    <string name="field_task_title_hint">যেমন: বাজার থেকে সবজি আনা</string>
+    <string name="field_task_title_hint">যেমন: বিকাল ৫টায় বাজার করা</string>
     <string name="field_task_notes">বিস্তারিত নোট (ঐচ্ছিক)</string>
     <string name="field_task_notes_hint">কাজের বাড়তি তথ্য এখানে লিখুন...</string>
     <string name="field_category_label">বিভাগ নির্বাচন করুন</string>
@@ -62,12 +94,13 @@
 
     <!-- Empty States -->
     <string name="empty_title">এখনও কোনো কাজ নেই</string>
-    <string name="empty_subtitle">নিচের \"নতুন কাজ\" বোতামে ট্যাপ করে আপনার প্রথম কাজটি যোগ করুন। আপনার সব কাজ এই ফোনেই সুরক্ষিত থাকবে।</string>
+    <string name="empty_subtitle">নিচের \"নতুন কাজ\" বোতামে ট্যাপ করে আপনার প্রথম কাজটি যোগ করুন। তারিখ ও সময় সেট করলে সঠিক সময়ে রিমাইন্ডার পাবেন।</string>
     <string name="empty_filter_title">কোনো কাজ পাওয়া যায়নি</string>
     <string name="empty_filter_subtitle">আপনার খোঁজা বা ফিল্টারের সাথে মিলছে এমন কোনো কাজ নেই।</string>
 
     <!-- Snackbars & Dialogs -->
     <string name="snackbar_task_added">নতুন কাজ যোগ করা হয়েছে</string>
+    <string name="snackbar_task_added_with_reminder">নতুন কাজ ও রিমাইন্ডার সেট করা হয়েছে</string>
     <string name="snackbar_task_updated">কাজটি আপডেট করা হয়েছে</string>
     <string name="snackbar_task_deleted">\"%1$s\" মুছে ফেলা হয়েছে</string>
     <string name="snackbar_task_restored">কাজটি ফিরিয়ে আনা হয়েছে</string>
@@ -81,23 +114,24 @@
     <string name="cd_mark_complete">কাজটি সম্পন্ন হিসেবে চিহ্নিত করুন</string>
     <string name="cd_mark_incomplete">কাজটি অসম্পন্ন হিসেবে চিহ্নিত করুন</string>
     <string name="cd_delete_task">কাজটি মুছে ফেলুন</string>
+    <string name="cd_delete_category">বিভাগ মুছে ফেলুন</string>
     <string name="cd_search_icon">খোঁজার আইকন</string>
 
     <!-- Guide / How to Use Screen -->
     <string name="guide_title">অ্যাপ ব্যবহারবিধি</string>
-    <string name="guide_subtitle">কয়েকটি সহজ ধাপে আপনার প্রতিদিনের কাজ সুন্দরভাবে পরিচালনা করুন</string>
+    <string name="guide_subtitle">কয়েকটি সহজ ধাপে আপনার প্রতিদিনের কাজ ও রিমাইন্ডার সুন্দরভাবে পরিচালনা করুন</string>
     <string name="guide_hero_badge">সহজ বাংলা নির্দেশিকা</string>
-    <string name="guide_step_1_title">নতুন কাজ যোগ করুন</string>
-    <string name="guide_step_1_desc">হোম স্ক্রিনের নিচে থাকা \"নতুন কাজ\" বোতামে ট্যাপ করুন। কাজের নাম, বিস্তারিত নোট, বিভাগ এবং গুরুত্ব বেছে নিয়ে \"সংরক্ষণ করুন\" চাপুন।</string>
-    <string name="guide_step_2_title">কাজ সম্পন্ন চিহ্নিত করুন</string>
-    <string name="guide_step_2_desc">যেকোনো কাজের বাম পাশের গোল বৃত্তে ট্যাপ করলে কাজটি সম্পন্ন হিসেবে চিহ্নিত হবে এবং উপরের অগ্রগতির বৃত্ত স্বয়ংক্রিয়ভাবে আপডেট হবে।</string>
-    <string name="guide_step_3_title">সম্পাদনা, খোঁজা ও ফিল্টার</string>
-    <string name="guide_step_3_desc">কোনো কাজ পরিবর্তন করতে সরাসরি কাজের কার্ডে ট্যাপ করুন। উপরের সার্চ বক্স ও ফিল্টার চিপ ব্যবহার করে বাকি, সম্পন্ন বা নির্দিষ্ট বিভাগের কাজ দ্রুত খুঁজে নিন।</string>
-    <string name="guide_step_4_title">কাজ মুছে ফেলুন ও ফিরিয়ে আনুন</string>
-    <string name="guide_step_4_desc">কাজের ডান পাশের ডিলিট আইকনে ট্যাপ করে কাজ মুছে ফেলতে পারবেন। ভুল করে মুছে ফেললে নিচের বার্তায় \"ফেরান\" চাপলেই কাজটি ফিরে আসবে।</string>
-    <string name="guide_step_5_title">সম্পূর্ণ অফলাইন ও নিরাপদ</string>
-    <string name="guide_step_5_desc">আপনার সব কাজ স্বয়ংক্রিয়ভাবে আপনার ফোনের লোকাল স্টোরেজে সংরক্ষিত হয়। ইন্টারনেট ছাড়াই যেকোনো সময় অ্যাপটি ব্যবহার করতে পারবেন।</string>
+    <string name="guide_step_1_title">নতুন কাজ ও তারিখ-সময় যোগ করুন</string>
+    <string name="guide_step_1_desc">হোম স্ক্রিনের নিচে থাকা \"নতুন কাজ\" বোতামে ট্যাপ করে কাজের নাম, নোট, বিভাগ, গুরুত্ব এবং তারিখ ও সময় নির্ধারণ করে \"সংরক্ষণ করুন\" চাপুন।</string>
+    <string name="guide_step_2_title">রিমাইন্ডার ও নোটিফিকেশন চালু করুন</string>
+    <string name="guide_step_2_desc">কাজ যোগ করার সময় তারিখ ও সময় বেছে নিয়ে \"রিমাইন্ডার নোটিফিকেশন ও অ্যালার্ম\" সুইচটি চালু করুন। নির্ধারিত সময়ে শব্দসহ নোটিফিকেশন আপনাকে কাজটি মনে করিয়ে দেবে।</string>
+    <string name="guide_step_3_title">নিজের নতুন বিভাগ তৈরি করুন</string>
+    <string name="guide_step_3_desc">হোম স্ক্রিন বা নতুন কাজ যোগ করার সময় \"+ নতুন বিভাগ\" চিপে ট্যাপ করে পরিবার, ব্যবসা বা যেকোনো পছন্দের বিভাগ তৈরি ও পরিচালনা করতে পারবেন।</string>
+    <string name="guide_step_4_title">কাজ সম্পন্ন, সম্পাদনা ও খোঁজা</string>
+    <string name="guide_step_4_desc">বাম পাশের বৃত্তে ট্যাপ করলে কাজ সম্পন্ন হবে (এবং রিমাইন্ডার বন্ধ হবে)। কাজের কার্ডে ট্যাপ করে সম্পাদনা করুন, আর সার্চ ও ফিল্টার দিয়ে দ্রুত কাজ খুঁজুন।</string>
+    <string name="guide_step_5_title">কাজ মুছে ফেলা ও সম্পূর্ণ অফলাইন</string>
+    <string name="guide_step_5_desc">ডিলিট আইকনে ট্যাপ করে কাজ মুছুন—ভুল হলে \"ফেরান\" চেপে ফিরিয়ে আনুন। আপনার সব কাজ ও বিভাগ সম্পূর্ণ অফলাইনে ফোনের লোকাল স্টোরেজে নিরাপদ থাকে।</string>
     <string name="guide_tip_title">দ্রুত টিপস</string>
-    <string name="guide_tip_body">রাতের বেলা চোখের আরামের জন্য উপরের ডান পাশের চাঁদ/সূর্য আইকনে ট্যাপ করে ডার্ক মোড চালু বা বন্ধ করতে পারেন।</string>
+    <string name="guide_tip_body">রিমাইন্ডার নোটিফিকেশন এলে অ্যাপ না খুলেই সরাসরি নোটিফিকেশন থেকে \"সম্পন্ন করুন\" বোতামে ট্যাপ করে কাজ শেষ চিহ্নিত করতে পারবেন।</string>
     <string name="guide_start_button">এখনই নতুন কাজ যোগ করুন</string>
 </resources>

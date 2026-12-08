@@ -6,11 +6,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
-import com.example.data.TaskCategory
+import com.example.data.CategoryIconKey
+import com.example.data.CustomCategoryEntity
 import com.example.data.TaskEntity
 import com.example.data.TaskFilter
 import com.example.data.TaskPriority
 import com.example.data.TaskRepository
+import com.example.reminder.TaskReminderScheduler
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -25,9 +27,10 @@ import kotlinx.coroutines.launch
 data class TaskUiState(
     val allTasks: List<TaskEntity> = emptyList(),
     val filteredTasks: List<TaskEntity> = emptyList(),
+    val customCategories: List<CustomCategoryEntity> = emptyList(),
     val searchQuery: String = "",
     val statusFilter: TaskFilter = TaskFilter.ALL,
-    val selectedCategory: TaskCategory? = null,
+    val selectedCategoryKey: String? = null,
     val isSheetOpen: Boolean = false,
     val editingTask: TaskEntity? = null,
     val showClearCompletedDialog: Boolean = false,
@@ -37,21 +40,24 @@ data class TaskUiState(
     val completedCount: Int get() = allTasks.count { it.isCompleted }
     val pendingCount: Int get() = allTasks.count { !it.isCompleted }
     val hasActiveFilters: Boolean
-        get() = searchQuery.isNotBlank() || statusFilter != TaskFilter.ALL || selectedCategory != null
+        get() = searchQuery.isNotBlank() || statusFilter != TaskFilter.ALL || selectedCategoryKey != null
 }
 
 sealed interface TaskUiEvent {
     data object TaskAdded : TaskUiEvent
+    data object TaskAddedWithReminder : TaskUiEvent
     data object TaskUpdated : TaskUiEvent
     data class TaskDeleted(val task: TaskEntity) : TaskUiEvent
     data object TaskRestored : TaskUiEvent
     data object CompletedCleared : TaskUiEvent
+    data class CategoryAdded(val name: String) : TaskUiEvent
+    data class CategoryDeleted(val name: String) : TaskUiEvent
 }
 
 private data class LocalControlState(
     val searchQuery: String = "",
     val statusFilter: TaskFilter = TaskFilter.ALL,
-    val selectedCategory: TaskCategory? = null,
+    val selectedCategoryKey: String? = null,
     val isSheetOpen: Boolean = false,
     val editingTask: TaskEntity? = null,
     val showClearCompletedDialog: Boolean = false,
@@ -59,6 +65,7 @@ private data class LocalControlState(
 )
 
 class TaskViewModel(
+    private val appContext: Context,
     private val repository: TaskRepository,
     private val prefs: SharedPreferences
 ) : ViewModel() {
@@ -78,8 +85,9 @@ class TaskViewModel(
 
     val uiState: StateFlow<TaskUiState> = combine(
         repository.allTasks,
+        repository.customCategories,
         controlState
-    ) { tasks, controls ->
+    ) { tasks, categories, controls ->
         val query = controls.searchQuery.trim()
         val filtered = tasks.filter { task ->
             val matchesStatus = when (controls.statusFilter) {
@@ -87,13 +95,16 @@ class TaskViewModel(
                 TaskFilter.PENDING -> !task.isCompleted
                 TaskFilter.COMPLETED -> task.isCompleted
             }
-            val matchesCategory = controls.selectedCategory == null || task.category == controls.selectedCategory
+            val matchesCategory = controls.selectedCategoryKey == null ||
+                task.categoryName == controls.selectedCategoryKey
             val matchesQuery = query.isEmpty() ||
                 task.title.contains(query, ignoreCase = true) ||
                 task.notes.contains(query, ignoreCase = true)
             matchesStatus && matchesCategory && matchesQuery
         }.sortedWith(
             compareBy<TaskEntity> { it.isCompleted }
+                .thenBy { it.dueDateTimeMillis == null }
+                .thenBy { it.dueDateTimeMillis ?: Long.MAX_VALUE }
                 .thenByDescending { it.priority.sortWeight }
                 .thenByDescending { it.createdAt }
         )
@@ -101,9 +112,10 @@ class TaskViewModel(
         TaskUiState(
             allTasks = tasks,
             filteredTasks = filtered,
+            customCategories = categories,
             searchQuery = controls.searchQuery,
             statusFilter = controls.statusFilter,
-            selectedCategory = controls.selectedCategory,
+            selectedCategoryKey = controls.selectedCategoryKey,
             isSheetOpen = controls.isSheetOpen,
             editingTask = controls.editingTask,
             showClearCompletedDialog = controls.showClearCompletedDialog,
@@ -125,10 +137,10 @@ class TaskViewModel(
         controlState.update { it.copy(statusFilter = filter) }
     }
 
-    fun setCategoryFilter(category: TaskCategory?) {
+    fun setCategoryFilter(categoryKey: String?) {
         controlState.update { current ->
-            val next = if (current.selectedCategory == category) null else category
-            current.copy(selectedCategory = next)
+            val next = if (current.selectedCategoryKey == categoryKey) null else categoryKey
+            current.copy(selectedCategoryKey = next)
         }
     }
 
@@ -137,7 +149,7 @@ class TaskViewModel(
             it.copy(
                 searchQuery = "",
                 statusFilter = TaskFilter.ALL,
-                selectedCategory = null
+                selectedCategoryKey = null
             )
         }
     }
@@ -168,34 +180,71 @@ class TaskViewModel(
         controlState.update { it.copy(darkModeOverride = next) }
     }
 
+    fun createCustomCategory(name: String, iconKey: CategoryIconKey) {
+        val trimmed = name.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch {
+            repository.insertCategory(
+                CustomCategoryEntity(
+                    name = trimmed,
+                    iconKey = iconKey.name
+                )
+            )
+            _events.emit(TaskUiEvent.CategoryAdded(trimmed))
+        }
+    }
+
+    fun deleteCustomCategory(category: CustomCategoryEntity) {
+        viewModelScope.launch {
+            if (controlState.value.selectedCategoryKey == category.categoryKey) {
+                controlState.update { it.copy(selectedCategoryKey = null) }
+            }
+            repository.deleteCategory(category)
+            _events.emit(TaskUiEvent.CategoryDeleted(category.name))
+        }
+    }
+
     fun saveTask(
         title: String,
         notes: String,
-        category: TaskCategory,
-        priority: TaskPriority
+        categoryKey: String,
+        priority: TaskPriority,
+        dueDateTimeMillis: Long?,
+        reminderEnabled: Boolean
     ) {
         val editing = controlState.value.editingTask
         closeSheet()
         viewModelScope.launch {
             if (editing == null) {
-                repository.insert(
-                    TaskEntity(
-                        title = title,
-                        notes = notes,
-                        categoryName = category.name,
-                        priorityName = priority.name
-                    )
+                val newTask = TaskEntity(
+                    title = title,
+                    notes = notes,
+                    categoryName = categoryKey,
+                    priorityName = priority.name,
+                    dueDateTimeMillis = dueDateTimeMillis,
+                    reminderEnabled = reminderEnabled
                 )
-                _events.emit(TaskUiEvent.TaskAdded)
+                val insertedId = repository.insert(newTask)
+                val savedTask = newTask.copy(id = insertedId)
+                syncAlarmForTask(savedTask)
+                _events.emit(
+                    if (reminderEnabled && dueDateTimeMillis != null) {
+                        TaskUiEvent.TaskAddedWithReminder
+                    } else {
+                        TaskUiEvent.TaskAdded
+                    }
+                )
             } else {
-                repository.update(
-                    editing.copy(
-                        title = title,
-                        notes = notes,
-                        categoryName = category.name,
-                        priorityName = priority.name
-                    )
+                val updatedTask = editing.copy(
+                    title = title,
+                    notes = notes,
+                    categoryName = categoryKey,
+                    priorityName = priority.name,
+                    dueDateTimeMillis = dueDateTimeMillis,
+                    reminderEnabled = reminderEnabled
                 )
+                repository.update(updatedTask)
+                syncAlarmForTask(updatedTask)
                 _events.emit(TaskUiEvent.TaskUpdated)
             }
         }
@@ -204,17 +253,18 @@ class TaskViewModel(
     fun toggleTaskCompletion(task: TaskEntity) {
         viewModelScope.launch {
             val nowCompleted = !task.isCompleted
-            repository.update(
-                task.copy(
-                    isCompleted = nowCompleted,
-                    completedAt = if (nowCompleted) System.currentTimeMillis() else null
-                )
+            val updated = task.copy(
+                isCompleted = nowCompleted,
+                completedAt = if (nowCompleted) System.currentTimeMillis() else null
             )
+            repository.update(updated)
+            syncAlarmForTask(updated)
         }
     }
 
     fun deleteTask(task: TaskEntity) {
         viewModelScope.launch {
+            TaskReminderScheduler.cancelReminder(appContext, task.id)
             repository.delete(task)
             _events.emit(TaskUiEvent.TaskDeleted(task))
         }
@@ -222,7 +272,8 @@ class TaskViewModel(
 
     fun undoDelete(task: TaskEntity) {
         viewModelScope.launch {
-            repository.insert(task)
+            val restoredId = repository.insert(task)
+            syncAlarmForTask(task.copy(id = restoredId))
             _events.emit(TaskUiEvent.TaskRestored)
         }
     }
@@ -230,8 +281,25 @@ class TaskViewModel(
     fun confirmClearCompleted() {
         dismissClearCompleted()
         viewModelScope.launch {
+            uiState.value.allTasks
+                .filter { it.isCompleted }
+                .forEach { TaskReminderScheduler.cancelReminder(appContext, it.id) }
             repository.deleteCompleted()
             _events.emit(TaskUiEvent.CompletedCleared)
+        }
+    }
+
+    private fun syncAlarmForTask(task: TaskEntity) {
+        TaskReminderScheduler.cancelReminder(appContext, task.id)
+        val dueAt = task.dueDateTimeMillis
+        if (!task.isCompleted && task.reminderEnabled && dueAt != null && dueAt > System.currentTimeMillis()) {
+            TaskReminderScheduler.scheduleReminder(
+                context = appContext,
+                taskId = task.id,
+                title = task.title,
+                notes = task.notes,
+                triggerAtMillis = dueAt
+            )
         }
     }
 
@@ -245,9 +313,9 @@ class TaskViewModel(
                 override fun <T : ViewModel> create(modelClass: Class<T>): T {
                     val appContext = context.applicationContext
                     val database = AppDatabase.getInstance(appContext)
-                    val repository = TaskRepository(database.taskDao())
+                    val repository = TaskRepository(database.taskDao(), database.categoryDao())
                     val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                    return TaskViewModel(repository, prefs) as T
+                    return TaskViewModel(appContext, repository, prefs) as T
                 }
             }
     }

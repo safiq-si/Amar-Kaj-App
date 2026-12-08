@@ -12,10 +12,15 @@ data class TaskEntity(
     val priorityName: String = TaskPriority.MEDIUM.name,
     val isCompleted: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-    val completedAt: Long? = null
+    val completedAt: Long? = null,
+    val dueDateTimeMillis: Long? = null,
+    val reminderEnabled: Boolean = false
 ) {
-    val category: TaskCategory
-        get() = TaskCategory.fromName(categoryName)
+    val builtInCategory: TaskCategory?
+        get() = TaskCategory.fromNameOrNull(categoryName)
+
+    val customCategoryDisplayName: String?
+        get() = TaskCategory.extractCustomName(categoryName)
 
     val priority: TaskPriority
         get() = TaskPriority.fromName(priorityName)

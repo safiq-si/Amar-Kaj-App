@@ -63,6 +63,50 @@ object BengaliFormatter {
         return "$dayOfWeek, $day $month $year"
     }
 
+    fun formatTimeOfDay(hourOfDay: Int, minute: Int): String {
+        val hour12 = when {
+            hourOfDay == 0 -> 12
+            hourOfDay > 12 -> hourOfDay - 12
+            else -> hourOfDay
+        }
+        val paddedMinute = minute.toString().padStart(2, '0')
+        val period = when (hourOfDay) {
+            in 5..11 -> "সকাল"
+            in 12..14 -> "দুপুর"
+            in 15..17 -> "বিকাল"
+            in 18..20 -> "সন্ধ্যা"
+            else -> "রাত"
+        }
+        return "$period ${toBengaliDigits(hour12)}:${toBengaliDigits(paddedMinute)}"
+    }
+
+    fun formatDueDateTime(timestampMillis: Long): String {
+        val now = Calendar.getInstance()
+        val target = Calendar.getInstance().apply { timeInMillis = timestampMillis }
+        val timeText = formatTimeOfDay(
+            target.get(Calendar.HOUR_OF_DAY),
+            target.get(Calendar.MINUTE)
+        )
+
+        val nowYear = now.get(Calendar.YEAR)
+        val targetYear = target.get(Calendar.YEAR)
+        val nowDay = now.get(Calendar.DAY_OF_YEAR)
+        val targetDay = target.get(Calendar.DAY_OF_YEAR)
+
+        val dateLabel = when {
+            nowYear == targetYear && targetDay == nowDay -> "আজ"
+            nowYear == targetYear && targetDay == nowDay + 1 -> "আগামীকাল"
+            nowYear == targetYear && targetDay == nowDay - 1 -> "গতকাল"
+            else -> {
+                val day = toBengaliDigits(target.get(Calendar.DAY_OF_MONTH))
+                val month = bengaliMonths.getOrElse(target.get(Calendar.MONTH)) { "" }
+                if (nowYear == targetYear) "$day $month"
+                else "$day $month ${toBengaliDigits(targetYear)}"
+            }
+        }
+        return "$dateLabel, $timeText"
+    }
+
     fun formatRelativeDate(timestampMillis: Long): String {
         val now = Calendar.getInstance()
         val target = Calendar.getInstance().apply { timeInMillis = timestampMillis }
@@ -72,17 +116,11 @@ object BengaliFormatter {
 
         return when {
             sameYear && dayDiff == 0 -> {
-                val hour = target.get(Calendar.HOUR)
-                val displayHour = if (hour == 0) 12 else hour
-                val minute = target.get(Calendar.MINUTE).toString().padStart(2, '0')
-                val period = when (target.get(Calendar.HOUR_OF_DAY)) {
-                    in 5..11 -> "সকাল"
-                    in 12..14 -> "দুপুর"
-                    in 15..17 -> "বিকেল"
-                    in 18..20 -> "সন্ধ্যা"
-                    else -> "রাত"
-                }
-                "আজ, $period ${toBengaliDigits(displayHour)}:${toBengaliDigits(minute)}"
+                val timeText = formatTimeOfDay(
+                    target.get(Calendar.HOUR_OF_DAY),
+                    target.get(Calendar.MINUTE)
+                )
+                "আজ, $timeText"
             }
             sameYear && dayDiff == 1 -> "গতকাল"
             else -> {

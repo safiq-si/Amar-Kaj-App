@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,9 +24,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.DeleteSweep
-import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -47,7 +49,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -58,12 +64,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.CategoryIconKey
+import com.example.data.CustomCategoryEntity
 import com.example.data.TaskCategory
 import com.example.data.TaskEntity
 import com.example.data.TaskFilter
+import com.example.ui.components.CreateCategoryDialog
 import com.example.ui.components.HomeHeroCard
 import com.example.ui.components.TaskItemCard
-import com.example.ui.components.categoryIcon
+import com.example.ui.components.builtInCategoryIcon
+import com.example.ui.components.customCategoryIcon
 import com.example.ui.viewmodel.TaskUiState
 import com.example.util.BengaliFormatter
 
@@ -73,7 +83,9 @@ fun HomeScreen(
     isDarkTheme: Boolean,
     onSearchQueryChange: (String) -> Unit,
     onStatusFilterChange: (TaskFilter) -> Unit,
-    onCategoryFilterChange: (TaskCategory?) -> Unit,
+    onCategoryFilterChange: (String?) -> Unit,
+    onCreateCategory: (String, CategoryIconKey) -> Unit,
+    onDeleteCategory: (CustomCategoryEntity) -> Unit,
     onResetFilters: () -> Unit,
     onAddTaskClick: () -> Unit,
     onToggleTask: (TaskEntity) -> Unit,
@@ -88,6 +100,11 @@ fun HomeScreen(
 ) {
     val greeting = remember { BengaliFormatter.greetingForHour() }
     val todayDate = remember { BengaliFormatter.formattedTodayDate() }
+    var showCreateCategoryDialog by rememberSaveable { mutableStateOf(false) }
+    var categoryPendingDelete by remember { mutableStateOf<CustomCategoryEntity?>(null) }
+
+    val builtInLabels = TaskCategory.entries.map { stringResource(it.labelRes) }
+    val allExistingCategoryNames = (builtInLabels + uiState.customCategories.map { it.name }).toSet()
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -106,7 +123,6 @@ fun HomeScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Top App Header Row
             item(key = "top_header") {
                 Row(
                     modifier = Modifier
@@ -185,7 +201,7 @@ fun HomeScreen(
                                 .testTag("open_guide_button")
                         ) {
                             Icon(
-                                imageVector = Icons.Outlined.HelpOutline,
+                                imageVector = Icons.AutoMirrored.Outlined.HelpOutline,
                                 contentDescription = stringResource(R.string.action_open_guide),
                                 tint = MaterialTheme.colorScheme.primary
                             )
@@ -194,7 +210,6 @@ fun HomeScreen(
                 }
             }
 
-            // Illustrated Hero Progress Card
             item(key = "hero_card") {
                 HomeHeroCard(
                     greeting = greeting,
@@ -205,7 +220,6 @@ fun HomeScreen(
                 )
             }
 
-            // Search Field
             item(key = "search_bar") {
                 OutlinedTextField(
                     value = uiState.searchQuery,
@@ -250,7 +264,6 @@ fun HomeScreen(
                 )
             }
 
-            // Status & Category Filters
             item(key = "filter_controls") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
@@ -290,21 +303,21 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         FilterChip(
-                            selected = uiState.selectedCategory == null,
+                            selected = uiState.selectedCategoryKey == null,
                             onClick = { onCategoryFilterChange(null) },
                             label = { Text(stringResource(R.string.filter_all_categories)) },
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.testTag("filter_category_all")
                         )
                         TaskCategory.entries.forEach { category ->
-                            val selected = uiState.selectedCategory == category
+                            val selected = uiState.selectedCategoryKey == category.name
                             FilterChip(
                                 selected = selected,
-                                onClick = { onCategoryFilterChange(category) },
+                                onClick = { onCategoryFilterChange(category.name) },
                                 label = { Text(stringResource(category.labelRes)) },
                                 leadingIcon = {
                                     Icon(
-                                        imageVector = categoryIcon(category),
+                                        imageVector = builtInCategoryIcon(category),
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp)
                                     )
@@ -313,11 +326,50 @@ fun HomeScreen(
                                 modifier = Modifier.testTag("filter_category_${category.name.lowercase()}")
                             )
                         }
+                        uiState.customCategories.forEach { customCategory ->
+                            val selected = uiState.selectedCategoryKey == customCategory.categoryKey
+                            FilterChip(
+                                selected = selected,
+                                onClick = { onCategoryFilterChange(customCategory.categoryKey) },
+                                label = { Text(customCategory.name) },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = customCategoryIcon(customCategory.icon),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                },
+                                trailingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.cd_delete_category),
+                                        modifier = Modifier
+                                            .size(16.dp)
+                                            .clickable { categoryPendingDelete = customCategory }
+                                            .testTag("delete_custom_category_${customCategory.id}")
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.testTag("filter_custom_category_${customCategory.id}")
+                            )
+                        }
+                        AssistChip(
+                            onClick = { showCreateCategoryDialog = true },
+                            label = { Text(stringResource(R.string.action_new_category)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Add,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("home_add_category_chip")
+                        )
                     }
                 }
             }
 
-            // Task List or Empty State
             if (uiState.filteredTasks.isEmpty()) {
                 item(key = "empty_state") {
                     EmptyTasksState(
@@ -333,6 +385,7 @@ fun HomeScreen(
                 ) { task ->
                     TaskItemCard(
                         task = task,
+                        customCategories = uiState.customCategories,
                         onToggleComplete = { onToggleTask(task) },
                         onEditClick = { onEditTask(task) },
                         onDeleteClick = { onDeleteTask(task) },
@@ -341,6 +394,55 @@ fun HomeScreen(
                 }
             }
         }
+    }
+
+    if (showCreateCategoryDialog) {
+        CreateCategoryDialog(
+            existingCategoryNames = allExistingCategoryNames,
+            onDismiss = { showCreateCategoryDialog = false },
+            onCreate = { name, iconKey ->
+                onCreateCategory(name, iconKey)
+                showCreateCategoryDialog = false
+            }
+        )
+    }
+
+    val pendingDelete = categoryPendingDelete
+    if (pendingDelete != null) {
+        AlertDialog(
+            onDismissRequest = { categoryPendingDelete = null },
+            title = {
+                Text(
+                    text = stringResource(R.string.dialog_delete_category_title),
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.dialog_delete_category_body, pendingDelete.name),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onDeleteCategory(pendingDelete)
+                        categoryPendingDelete = null
+                    },
+                    modifier = Modifier.testTag("confirm_delete_category_button")
+                ) {
+                    Text(stringResource(R.string.action_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { categoryPendingDelete = null },
+                    modifier = Modifier.testTag("cancel_delete_category_button")
+                ) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
     }
 
     if (uiState.showClearCompletedDialog) {

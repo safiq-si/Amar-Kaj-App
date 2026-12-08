@@ -1,5 +1,11 @@
 package com.example.ui.components
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -19,41 +25,76 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessTime
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Flag
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.R
+import com.example.data.CategoryIconKey
+import com.example.data.CustomCategoryEntity
 import com.example.data.TaskCategory
 import com.example.data.TaskEntity
 import com.example.data.TaskPriority
+import com.example.reminder.TaskReminderScheduler
+import com.example.util.BengaliFormatter
+import java.util.Calendar
+import java.util.TimeZone
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AddEditTaskSheet(
     editingTask: TaskEntity?,
+    customCategories: List<CustomCategoryEntity>,
     onDismiss: () -> Unit,
-    onSave: (title: String, notes: String, category: TaskCategory, priority: TaskPriority) -> Unit
+    onCreateCategory: (name: String, iconKey: CategoryIconKey) -> Unit,
+    onSave: (
+        title: String,
+        notes: String,
+        categoryKey: String,
+        priority: TaskPriority,
+        dueDateTimeMillis: Long?,
+        reminderEnabled: Boolean
+    ) -> Unit
 ) {
+    val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var title by rememberSaveable(editingTask?.id) {
@@ -62,25 +103,67 @@ fun AddEditTaskSheet(
     var notes by rememberSaveable(editingTask?.id) {
         mutableStateOf(editingTask?.notes ?: "")
     }
-    var selectedCategoryName by rememberSaveable(editingTask?.id) {
+    var selectedCategoryKey by rememberSaveable(editingTask?.id) {
         mutableStateOf(editingTask?.categoryName ?: TaskCategory.PERSONAL.name)
     }
     var selectedPriorityName by rememberSaveable(editingTask?.id) {
         mutableStateOf(editingTask?.priorityName ?: TaskPriority.MEDIUM.name)
     }
+    var dueDateTimeMillis by rememberSaveable(editingTask?.id) {
+        mutableStateOf(editingTask?.dueDateTimeMillis)
+    }
+    var reminderEnabled by rememberSaveable(editingTask?.id) {
+        mutableStateOf(editingTask?.reminderEnabled ?: false)
+    }
     var showTitleError by rememberSaveable(editingTask?.id) {
         mutableStateOf(false)
     }
+    var showPastWarning by rememberSaveable(editingTask?.id) {
+        mutableStateOf(false)
+    }
+    var notificationPermissionDenied by rememberSaveable(editingTask?.id) {
+        mutableStateOf(false)
+    }
+    var showDatePicker by rememberSaveable { mutableStateOf(false) }
+    var showTimePicker by rememberSaveable { mutableStateOf(false) }
+    var showNewCategoryDialog by rememberSaveable { mutableStateOf(false) }
 
-    val selectedCategory = TaskCategory.fromName(selectedCategoryName)
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            notificationPermissionDenied = false
+            reminderEnabled = true
+            if (dueDateTimeMillis == null) {
+                dueDateTimeMillis = defaultOneHourLaterMillis()
+            }
+        } else {
+            notificationPermissionDenied = true
+            reminderEnabled = false
+        }
+    }
+
     val selectedPriority = TaskPriority.fromName(selectedPriorityName)
+    val canExactAlarms = TaskReminderScheduler.canScheduleExactAlarms(context)
+
+    val builtInLabels = TaskCategory.entries.map { stringResource(it.labelRes) }
+    val allExistingCategoryNames = (builtInLabels + customCategories.map { it.name }).toSet()
 
     val attemptSave = {
         val trimmedTitle = title.trim()
-        if (trimmedTitle.isEmpty()) {
-            showTitleError = true
-        } else {
-            onSave(trimmedTitle, notes.trim(), selectedCategory, selectedPriority)
+        val chosenDue = dueDateTimeMillis
+        val isReminderInPast = reminderEnabled && chosenDue != null && chosenDue <= System.currentTimeMillis()
+        when {
+            trimmedTitle.isEmpty() -> showTitleError = true
+            isReminderInPast -> showPastWarning = true
+            else -> onSave(
+                trimmedTitle,
+                notes.trim(),
+                selectedCategoryKey,
+                selectedPriority,
+                chosenDue,
+                reminderEnabled && chosenDue != null
+            )
         }
     }
 
@@ -147,6 +230,223 @@ fun AddEditTaskSheet(
 
             Spacer(modifier = Modifier.height(18.dp))
 
+            // Date, Time & Reminder Card
+            Text(
+                text = stringResource(R.string.field_schedule_label),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        AssistChip(
+                            onClick = {
+                                dueDateTimeMillis = setDateKeepingTime(dueDateTimeMillis, addDays = 0)
+                                showPastWarning = false
+                            },
+                            label = { Text(stringResource(R.string.schedule_today)) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("schedule_today_chip")
+                        )
+                        AssistChip(
+                            onClick = {
+                                dueDateTimeMillis = setDateKeepingTime(dueDateTimeMillis, addDays = 1)
+                                showPastWarning = false
+                            },
+                            label = { Text(stringResource(R.string.schedule_tomorrow)) },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("schedule_tomorrow_chip")
+                        )
+                        AssistChip(
+                            onClick = { showDatePicker = true },
+                            label = { Text(stringResource(R.string.schedule_pick_date)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.CalendarMonth,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("schedule_date_picker_chip")
+                        )
+                        AssistChip(
+                            onClick = { showTimePicker = true },
+                            label = { Text(stringResource(R.string.schedule_pick_time)) },
+                            leadingIcon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.AccessTime,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.testTag("schedule_time_picker_chip")
+                        )
+                    }
+
+                    val currentDue = dueDateTimeMillis
+                    if (currentDue != null) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "${stringResource(R.string.schedule_selected_prefix)} ${BengaliFormatter.formatDueDateTime(currentDue)}",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = {
+                                        dueDateTimeMillis = null
+                                        reminderEnabled = false
+                                        showPastWarning = false
+                                    },
+                                    modifier = Modifier.testTag("clear_schedule_button")
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.schedule_clear),
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.NotificationsActive,
+                                contentDescription = null,
+                                tint = if (reminderEnabled) {
+                                    MaterialTheme.colorScheme.secondary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.reminder_toggle_title),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(R.string.reminder_toggle_subtitle),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+
+                        Switch(
+                            checked = reminderEnabled,
+                            onCheckedChange = { shouldEnable ->
+                                showPastWarning = false
+                                if (!shouldEnable) {
+                                    reminderEnabled = false
+                                } else {
+                                    val needsPermission =
+                                        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                            ContextCompat.checkSelfPermission(
+                                                context,
+                                                Manifest.permission.POST_NOTIFICATIONS
+                                            ) != PackageManager.PERMISSION_GRANTED
+                                    if (needsPermission) {
+                                        notificationPermissionLauncher.launch(
+                                            Manifest.permission.POST_NOTIFICATIONS
+                                        )
+                                    } else {
+                                        notificationPermissionDenied = false
+                                        reminderEnabled = true
+                                        if (dueDateTimeMillis == null) {
+                                            dueDateTimeMillis = defaultOneHourLaterMillis()
+                                        }
+                                    }
+                                }
+                            },
+                            modifier = Modifier.testTag("reminder_toggle_switch")
+                        )
+                    }
+
+                    if (showPastWarning) {
+                        Text(
+                            text = stringResource(R.string.reminder_past_warning),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
+                    if (notificationPermissionDenied) {
+                        Text(
+                            text = stringResource(R.string.reminder_permission_denied),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+
+                    if (reminderEnabled && !canExactAlarms) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = stringResource(R.string.reminder_exact_alarm_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            TextButton(
+                                onClick = {
+                                    context.startActivity(
+                                        TaskReminderScheduler.createExactAlarmSettingsIntent(context)
+                                    )
+                                },
+                                modifier = Modifier.testTag("exact_alarm_settings_button")
+                            ) {
+                                Text(stringResource(R.string.reminder_open_settings))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            // Category Section (Built-in + User Custom Categories + Create New)
             Text(
                 text = stringResource(R.string.field_category_label),
                 style = MaterialTheme.typography.titleSmall,
@@ -158,14 +458,14 @@ fun AddEditTaskSheet(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 TaskCategory.entries.forEach { category ->
-                    val selected = category == selectedCategory
+                    val selected = selectedCategoryKey == category.name
                     FilterChip(
                         selected = selected,
-                        onClick = { selectedCategoryName = category.name },
+                        onClick = { selectedCategoryKey = category.name },
                         label = { Text(stringResource(category.labelRes)) },
                         leadingIcon = {
                             Icon(
-                                imageVector = if (selected) Icons.Rounded.Check else categoryIcon(category),
+                                imageVector = if (selected) Icons.Rounded.Check else builtInCategoryIcon(category),
                                 contentDescription = null,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -174,10 +474,43 @@ fun AddEditTaskSheet(
                         modifier = Modifier.testTag("sheet_category_${category.name.lowercase()}")
                     )
                 }
+
+                customCategories.forEach { customCategory ->
+                    val selected = selectedCategoryKey == customCategory.categoryKey
+                    FilterChip(
+                        selected = selected,
+                        onClick = { selectedCategoryKey = customCategory.categoryKey },
+                        label = { Text(customCategory.name) },
+                        leadingIcon = {
+                            Icon(
+                                imageVector = if (selected) Icons.Rounded.Check else customCategoryIcon(customCategory.icon),
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.testTag("sheet_custom_category_${customCategory.id}")
+                    )
+                }
+
+                AssistChip(
+                    onClick = { showNewCategoryDialog = true },
+                    label = { Text(stringResource(R.string.action_new_category)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.testTag("sheet_add_category_chip")
+                )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Priority Section
             Text(
                 text = stringResource(R.string.priority_label),
                 style = MaterialTheme.typography.titleSmall,
@@ -255,4 +588,154 @@ fun AddEditTaskSheet(
             Spacer(modifier = Modifier.height(16.dp))
         }
     }
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(
+            initialSelectedDateMillis = dueDateTimeMillis ?: System.currentTimeMillis()
+        )
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val pickedUtc = datePickerState.selectedDateMillis
+                        if (pickedUtc != null) {
+                            dueDateTimeMillis = mergePickedUtcDate(dueDateTimeMillis, pickedUtc)
+                            showPastWarning = false
+                        }
+                        showDatePicker = false
+                    }
+                ) {
+                    Text(stringResource(R.string.action_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showTimePicker) {
+        val initialCal = Calendar.getInstance().apply {
+            timeInMillis = dueDateTimeMillis ?: defaultOneHourLaterMillis()
+        }
+        val timePickerState = rememberTimePickerState(
+            initialHour = initialCal.get(Calendar.HOUR_OF_DAY),
+            initialMinute = initialCal.get(Calendar.MINUTE),
+            is24Hour = false
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = {
+                Text(
+                    text = stringResource(R.string.schedule_pick_time),
+                    style = MaterialTheme.typography.titleLarge
+                )
+            },
+            text = {
+                TimePicker(state = timePickerState)
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        dueDateTimeMillis = mergePickedTime(
+                            existingMillis = dueDateTimeMillis,
+                            hour = timePickerState.hour,
+                            minute = timePickerState.minute
+                        )
+                        showPastWarning = false
+                        showTimePicker = false
+                    }
+                ) {
+                    Text(stringResource(R.string.action_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            }
+        )
+    }
+
+    if (showNewCategoryDialog) {
+        CreateCategoryDialog(
+            existingCategoryNames = allExistingCategoryNames,
+            onDismiss = { showNewCategoryDialog = false },
+            onCreate = { newName, iconKey ->
+                onCreateCategory(newName, iconKey)
+                selectedCategoryKey = TaskCategory.customKey(newName)
+                showNewCategoryDialog = false
+            }
+        )
+    }
+}
+
+private fun defaultOneHourLaterMillis(): Long {
+    return Calendar.getInstance().apply {
+        add(Calendar.HOUR_OF_DAY, 1)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
+private fun setDateKeepingTime(existingMillis: Long?, addDays: Int): Long {
+    val timeSource = Calendar.getInstance().apply {
+        if (existingMillis != null) {
+            timeInMillis = existingMillis
+        } else {
+            add(Calendar.HOUR_OF_DAY, 1)
+            set(Calendar.MINUTE, 0)
+        }
+    }
+    return Calendar.getInstance().apply {
+        add(Calendar.DAY_OF_YEAR, addDays)
+        set(Calendar.HOUR_OF_DAY, timeSource.get(Calendar.HOUR_OF_DAY))
+        set(Calendar.MINUTE, timeSource.get(Calendar.MINUTE))
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
+private fun mergePickedUtcDate(existingMillis: Long?, utcDateMillis: Long): Long {
+    val utcCal = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+        timeInMillis = utcDateMillis
+    }
+    val timeSource = Calendar.getInstance().apply {
+        if (existingMillis != null) {
+            timeInMillis = existingMillis
+        } else {
+            add(Calendar.HOUR_OF_DAY, 1)
+            set(Calendar.MINUTE, 0)
+        }
+    }
+    return Calendar.getInstance().apply {
+        set(Calendar.YEAR, utcCal.get(Calendar.YEAR))
+        set(Calendar.MONTH, utcCal.get(Calendar.MONTH))
+        set(Calendar.DAY_OF_MONTH, utcCal.get(Calendar.DAY_OF_MONTH))
+        set(Calendar.HOUR_OF_DAY, timeSource.get(Calendar.HOUR_OF_DAY))
+        set(Calendar.MINUTE, timeSource.get(Calendar.MINUTE))
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+}
+
+private fun mergePickedTime(existingMillis: Long?, hour: Int, minute: Int): Long {
+    val cal = Calendar.getInstance().apply {
+        if (existingMillis != null) {
+            timeInMillis = existingMillis
+        }
+        set(Calendar.HOUR_OF_DAY, hour)
+        set(Calendar.MINUTE, minute)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    if (existingMillis == null && cal.timeInMillis <= System.currentTimeMillis()) {
+        cal.add(Calendar.DAY_OF_YEAR, 1)
+    }
+    return cal.timeInMillis
 }

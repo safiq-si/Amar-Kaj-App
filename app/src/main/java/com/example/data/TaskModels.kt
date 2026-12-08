@@ -11,8 +11,38 @@ enum class TaskCategory(@StringRes val labelRes: Int) {
     HEALTH(R.string.category_health);
 
     companion object {
+        const val CUSTOM_PREFIX = "CUSTOM:"
+
+        fun fromNameOrNull(name: String): TaskCategory? =
+            entries.firstOrNull { it.name == name }
+
         fun fromName(name: String): TaskCategory =
-            entries.firstOrNull { it.name == name } ?: PERSONAL
+            fromNameOrNull(name) ?: PERSONAL
+
+        fun customKey(displayName: String): String = "$CUSTOM_PREFIX${displayName.trim()}"
+
+        fun extractCustomName(categoryKey: String): String? =
+            if (categoryKey.startsWith(CUSTOM_PREFIX)) {
+                categoryKey.removePrefix(CUSTOM_PREFIX)
+            } else {
+                null
+            }
+    }
+}
+
+enum class CategoryIconKey {
+    TAG,
+    STAR,
+    HOME,
+    FAMILY,
+    FINANCE,
+    TRAVEL,
+    EVENT,
+    IDEA;
+
+    companion object {
+        fun fromName(name: String): CategoryIconKey =
+            entries.firstOrNull { it.name == name } ?: TAG
     }
 }
 

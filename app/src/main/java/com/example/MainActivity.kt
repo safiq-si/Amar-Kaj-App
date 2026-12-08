@@ -20,10 +20,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FloatingActionButton
@@ -56,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.reminder.TaskReminderScheduler
 import com.example.ui.components.AddEditTaskSheet
 import com.example.ui.screens.GuideScreen
 import com.example.ui.screens.HomeScreen
@@ -77,8 +78,8 @@ private enum class AppDestination(
     ),
     GUIDE(
         labelRes = R.string.nav_guide,
-        selectedIcon = Icons.Filled.MenuBook,
-        unselectedIcon = Icons.Outlined.MenuBook,
+        selectedIcon = Icons.AutoMirrored.Filled.MenuBook,
+        unselectedIcon = Icons.AutoMirrored.Outlined.MenuBook,
         testTag = "nav_guide_tab"
     )
 }
@@ -86,6 +87,7 @@ private enum class AppDestination(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        TaskReminderScheduler.ensureNotificationChannel(this)
         enableEdgeToEdge()
         setContent {
             val viewModel: TaskViewModel = viewModel(
@@ -141,6 +143,12 @@ private fun AmarKajApp(
                         duration = SnackbarDuration.Short
                     )
                 }
+                TaskUiEvent.TaskAddedWithReminder -> {
+                    snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.snackbar_task_added_with_reminder),
+                        duration = SnackbarDuration.Short
+                    )
+                }
                 TaskUiEvent.TaskUpdated -> {
                     snackbarHostState.showSnackbar(
                         message = context.getString(R.string.snackbar_task_updated),
@@ -166,6 +174,18 @@ private fun AmarKajApp(
                 TaskUiEvent.CompletedCleared -> {
                     snackbarHostState.showSnackbar(
                         message = context.getString(R.string.snackbar_completed_cleared),
+                        duration = SnackbarDuration.Short
+                    )
+                }
+                is TaskUiEvent.CategoryAdded -> {
+                    snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.snackbar_category_added, event.name),
+                        duration = SnackbarDuration.Short
+                    )
+                }
+                is TaskUiEvent.CategoryDeleted -> {
+                    snackbarHostState.showSnackbar(
+                        message = context.getString(R.string.snackbar_category_deleted, event.name),
                         duration = SnackbarDuration.Short
                     )
                 }
@@ -290,6 +310,8 @@ private fun AmarKajApp(
                                 onSearchQueryChange = viewModel::setSearchQuery,
                                 onStatusFilterChange = viewModel::setStatusFilter,
                                 onCategoryFilterChange = viewModel::setCategoryFilter,
+                                onCreateCategory = viewModel::createCustomCategory,
+                                onDeleteCategory = viewModel::deleteCustomCategory,
                                 onResetFilters = viewModel::resetFilters,
                                 onAddTaskClick = viewModel::openAddSheet,
                                 onToggleTask = viewModel::toggleTaskCompletion,
@@ -319,7 +341,9 @@ private fun AmarKajApp(
     if (uiState.isSheetOpen) {
         AddEditTaskSheet(
             editingTask = uiState.editingTask,
+            customCategories = uiState.customCategories,
             onDismiss = viewModel::closeSheet,
+            onCreateCategory = viewModel::createCustomCategory,
             onSave = viewModel::saveTask
         )
     }
