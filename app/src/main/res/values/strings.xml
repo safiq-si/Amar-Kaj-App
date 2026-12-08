@@ -1,0 +1,103 @@
+<resources>
+    <string name="app_name">আমার কাজ</string>
+    <string name="app_tagline">প্রতিদিনের কাজ গুছিয়ে রাখুন সহজে</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">হোম</string>
+    <string name="nav_guide">ব্যবহারবিধি</string>
+
+    <!-- Actions & Buttons -->
+    <string name="action_add_task">নতুন কাজ</string>
+    <string name="action_add_first_task">প্রথম কাজ যোগ করুন</string>
+    <string name="action_save">সংরক্ষণ করুন</string>
+    <string name="action_update">আপডেট করুন</string>
+    <string name="action_cancel">বাতিল</string>
+    <string name="action_delete">মুছে ফেলুন</string>
+    <string name="action_undo">ফেরান</string>
+    <string name="action_clear_completed">সম্পন্ন কাজ মুছুন</string>
+    <string name="action_clear_search">খোঁজা মুছুন</string>
+    <string name="action_reset_filters">ফিল্টার সরান</string>
+    <string name="action_toggle_theme">থিম পরিবর্তন করুন</string>
+    <string name="action_open_guide">ব্যবহারবিধি দেখুন</string>
+    <string name="action_go_home">হোম স্ক্রিনে যান</string>
+
+    <!-- Hero & Summary -->
+    <string name="summary_today_progress">আজকের অগ্রগতি</string>
+    <string name="summary_total">মোট কাজ</string>
+    <string name="summary_pending">বাকি আছে</string>
+    <string name="summary_completed">সম্পন্ন</string>
+    <string name="summary_all_done_message">অসাধারণ! আপনার সব কাজ সম্পন্ন হয়েছে</string>
+    <string name="summary_no_tasks_message">নতুন কাজ যোগ করে দিনটি সুন্দরভাবে শুরু করুন</string>
+    <string name="summary_keep_going_message">আর মাত্র %1$sটি কাজ বাকি আছে</string>
+
+    <!-- Search & Filters -->
+    <string name="search_placeholder">কাজ খুঁজুন...</string>
+    <string name="filter_all">সব</string>
+    <string name="filter_pending">বাকি</string>
+    <string name="filter_completed">সম্পন্ন</string>
+    <string name="filter_all_categories">সব বিভাগ</string>
+
+    <!-- Categories -->
+    <string name="category_personal">ব্যক্তিগত</string>
+    <string name="category_work">অফিস ও কাজ</string>
+    <string name="category_shopping">কেনাকাটা</string>
+    <string name="category_study">পড়াশোনা</string>
+    <string name="category_health">স্বাস্থ্য</string>
+
+    <!-- Priorities -->
+    <string name="priority_label">গুরুত্ব নির্ধারণ করুন</string>
+    <string name="priority_low">সাধারণ</string>
+    <string name="priority_medium">মাঝারি</string>
+    <string name="priority_high">জরুরি</string>
+
+    <!-- Add / Edit Sheet -->
+    <string name="sheet_title_add">নতুন কাজ যোগ করুন</string>
+    <string name="sheet_title_edit">কাজ সম্পাদনা করুন</string>
+    <string name="field_task_title">কাজের শিরোনাম</string>
+    <string name="field_task_title_hint">যেমন: বাজার থেকে সবজি আনা</string>
+    <string name="field_task_notes">বিস্তারিত নোট (ঐচ্ছিক)</string>
+    <string name="field_task_notes_hint">কাজের বাড়তি তথ্য এখানে লিখুন...</string>
+    <string name="field_category_label">বিভাগ নির্বাচন করুন</string>
+    <string name="error_empty_title">অনুগ্রহ করে কাজের একটি শিরোনাম লিখুন</string>
+
+    <!-- Empty States -->
+    <string name="empty_title">এখনও কোনো কাজ নেই</string>
+    <string name="empty_subtitle">নিচের \"নতুন কাজ\" বোতামে ট্যাপ করে আপনার প্রথম কাজটি যোগ করুন। আপনার সব কাজ এই ফোনেই সুরক্ষিত থাকবে।</string>
+    <string name="empty_filter_title">কোনো কাজ পাওয়া যায়নি</string>
+    <string name="empty_filter_subtitle">আপনার খোঁজা বা ফিল্টারের সাথে মিলছে এমন কোনো কাজ নেই।</string>
+
+    <!-- Snackbars & Dialogs -->
+    <string name="snackbar_task_added">নতুন কাজ যোগ করা হয়েছে</string>
+    <string name="snackbar_task_updated">কাজটি আপডেট করা হয়েছে</string>
+    <string name="snackbar_task_deleted">\"%1$s\" মুছে ফেলা হয়েছে</string>
+    <string name="snackbar_task_restored">কাজটি ফিরিয়ে আনা হয়েছে</string>
+    <string name="snackbar_completed_cleared">সম্পন্ন কাজগুলো মুছে ফেলা হয়েছে</string>
+    <string name="dialog_clear_completed_title">সম্পন্ন কাজ মুছবেন?</string>
+    <string name="dialog_clear_completed_body">আপনার সম্পন্ন করা %1$sটি কাজ স্থায়ীভাবে মুছে ফেলা হবে। আপনি কি নিশ্চিত?</string>
+
+    <!-- Accessibility Content Descriptions -->
+    <string name="cd_home_banner">হোম ব্যানার ছবি</string>
+    <string name="cd_empty_illustration">খালি তালিকার ছবি</string>
+    <string name="cd_mark_complete">কাজটি সম্পন্ন হিসেবে চিহ্নিত করুন</string>
+    <string name="cd_mark_incomplete">কাজটি অসম্পন্ন হিসেবে চিহ্নিত করুন</string>
+    <string name="cd_delete_task">কাজটি মুছে ফেলুন</string>
+    <string name="cd_search_icon">খোঁজার আইকন</string>
+
+    <!-- Guide / How to Use Screen -->
+    <string name="guide_title">অ্যাপ ব্যবহারবিধি</string>
+    <string name="guide_subtitle">কয়েকটি সহজ ধাপে আপনার প্রতিদিনের কাজ সুন্দরভাবে পরিচালনা করুন</string>
+    <string name="guide_hero_badge">সহজ বাংলা নির্দেশিকা</string>
+    <string name="guide_step_1_title">নতুন কাজ যোগ করুন</string>
+    <string name="guide_step_1_desc">হোম স্ক্রিনের নিচে থাকা \"নতুন কাজ\" বোতামে ট্যাপ করুন। কাজের নাম, বিস্তারিত নোট, বিভাগ এবং গুরুত্ব বেছে নিয়ে \"সংরক্ষণ করুন\" চাপুন।</string>
+    <string name="guide_step_2_title">কাজ সম্পন্ন চিহ্নিত করুন</string>
+    <string name="guide_step_2_desc">যেকোনো কাজের বাম পাশের গোল বৃত্তে ট্যাপ করলে কাজটি সম্পন্ন হিসেবে চিহ্নিত হবে এবং উপরের অগ্রগতির বৃত্ত স্বয়ংক্রিয়ভাবে আপডেট হবে।</string>
+    <string name="guide_step_3_title">সম্পাদনা, খোঁজা ও ফিল্টার</string>
+    <string name="guide_step_3_desc">কোনো কাজ পরিবর্তন করতে সরাসরি কাজের কার্ডে ট্যাপ করুন। উপরের সার্চ বক্স ও ফিল্টার চিপ ব্যবহার করে বাকি, সম্পন্ন বা নির্দিষ্ট বিভাগের কাজ দ্রুত খুঁজে নিন।</string>
+    <string name="guide_step_4_title">কাজ মুছে ফেলুন ও ফিরিয়ে আনুন</string>
+    <string name="guide_step_4_desc">কাজের ডান পাশের ডিলিট আইকনে ট্যাপ করে কাজ মুছে ফেলতে পারবেন। ভুল করে মুছে ফেললে নিচের বার্তায় \"ফেরান\" চাপলেই কাজটি ফিরে আসবে।</string>
+    <string name="guide_step_5_title">সম্পূর্ণ অফলাইন ও নিরাপদ</string>
+    <string name="guide_step_5_desc">আপনার সব কাজ স্বয়ংক্রিয়ভাবে আপনার ফোনের লোকাল স্টোরেজে সংরক্ষিত হয়। ইন্টারনেট ছাড়াই যেকোনো সময় অ্যাপটি ব্যবহার করতে পারবেন।</string>
+    <string name="guide_tip_title">দ্রুত টিপস</string>
+    <string name="guide_tip_body">রাতের বেলা চোখের আরামের জন্য উপরের ডান পাশের চাঁদ/সূর্য আইকনে ট্যাপ করে ডার্ক মোড চালু বা বন্ধ করতে পারেন।</string>
+    <string name="guide_start_button">এখনই নতুন কাজ যোগ করুন</string>
+</resources>

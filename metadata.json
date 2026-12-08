@@ -1,0 +1,6 @@
+{
+  "name": "আমার কাজ",
+  "description": "দৈনন্দিন কাজ সুন্দরভাবে গুছিয়ে রাখার আধুনিক বাংলা টু-ডু অ্যাপ",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
